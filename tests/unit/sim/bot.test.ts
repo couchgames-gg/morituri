@@ -189,6 +189,24 @@ test.each(['easy', 'middle', 'hard'] as const)('%s bots seldom jump onto somebod
   expect([sits(14), sits(7)]).toEqual([false, true]);
 });
 
+test('easy bots come with fists and shields first, and take a blade later than others', SLOW, () => {
+  const first = { easy: [] as number[], middle: [] as number[] }, pushes = { easy: 0, middle: 0 }, minutes = { easy: 0, middle: 0 };
+  for (const grade of ['easy', 'middle'] as const) for (let seed = 0; seed < 30; seed++) {
+    const world = start(4, seed), brains = world.fighters.map((f) => createBrain(grade, seed * 10 + f.id)), has = new Set<number>();
+    while (world.phase !== 'over') {
+      stepWorld(world, world.fighters.map((f) => botInput(world, f.id, brains[f.id]!)));
+      minutes[grade] += world.fighters.filter((f) => f.state !== 'dead').length / 3600;
+      for (const e of world.events) {
+        if (e.type === 'swing' && (e.kind === 'fist' || WEAPONS[e.kind].shield)) pushes[grade]++;
+        if (e.type === 'pickup' && e.hand === 1 && e.kind !== 'stone' && !has.has(e.who)) { has.add(e.who); first[grade].push(world.time); }
+      }
+    }
+  }
+  const median = (list: number[]): number => list.sort((a, b) => a - b)[Math.floor(list.length / 2)]!;
+  expect(median(first.easy)).toBeGreaterThan(median(first.middle) + 2);
+  expect(pushes.easy / minutes.easy).toBeGreaterThan(pushes.middle / minutes.middle);
+});
+
 test('once only bots are left the round is soon over', SLOW, () => {
   const lasts: number[] = [];
   for (let seed = 0; seed < 60; seed++) {

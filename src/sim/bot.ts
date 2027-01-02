@@ -38,13 +38,15 @@ interface Skill {
   wary: number;                                     // metres at which somebody who comes makes them get up from whom they sit on
   hopes: number;                                    // what is left of their wish to strike at a raised shield. Good ones wait for its end, or go around.
   guards: number;                                   // how often they think of raising a shield while somebody with a blade is near
-  gentle: Gentle | null;                            // so that beginners can win: easy one round in three, middle one in eight
+  gentle: Gentle | null;                            // so that beginners can win: easy nearly every other round, middle one in eight
 }
 /** What makes somebody easy to play against without looking stupid: they give the other one time, and come one after the other */
 interface Gentle {
   spares: number;                                   // seconds they leave somebody on the ground alone
   crowd: number;                                    // metres that somebody else next to a foe counts, so that they choose another one
   throws: number;                                   // so much rarer
+  arms: [number, number];                           // seconds of the fight, somewhere in between, until they care for a blade. Before, they go for others with fists and shields.
+  shoves: number;                                   // what is left of their waits and rests as long as they have no blade: a push is no death, so they may push often
   until: [number, number];                          // that, its waits and rests: up to so many seconds of the fight, nothing any more after so many, so that no round drags on
 }
 const patience = (world: World, { gentle }: Skill): number => (gentle ? Math.max(0, Math.min(1, (gentle.until[1] - world.time) / (gentle.until[1] - gentle.until[0]))) : 1);
@@ -52,8 +54,8 @@ const pairLeft = (world: World): boolean => world.fighters.filter((f) => f.state
 /** What is left of waits and rests: less with time, and if only two are left, who then go for each other: else the edge would close too often */
 const calm = (world: World, skill: Skill): number => patience(world, skill) * (skill.gentle && pairLeft(world) ? 0.7 : 1);
 const SKILLS: Readonly<Record<Grade, Skill>> = {
-  easy: { delay: 0.45, strike: 0.06, answer: 0.12, fine: 0.03, timing: 0.13, error: 0.7, slip: 0.25, ahead: 0, bold: 0.6, dozes: 0.25, waits: [0.85, 1.8], rests: [2.1, 3.2], finishes: 0.4, jumps: 0.13, misses: 1.2, wary: 2.2, hopes: 0.15, guards: 0.55, gentle: { spares: 1.5, crowd: 6.5, throws: 0.25, until: [30, 55] } },
-  middle: { delay: 0.35, strike: 0.15, answer: 0.35, fine: 0.14, timing: 0.08, error: 0.3, slip: 0.12, ahead: 0.5, bold: 0.75, dozes: 0.1, waits: [0.5, 1.2], rests: [1.1, 2], finishes: 0.4, jumps: 0.17, misses: 1, wary: 2.8, hopes: 0.08, guards: 0.7, gentle: { spares: 0.7, crowd: 4, throws: 0.65, until: [18, 35] } },
+  easy: { delay: 0.45, strike: 0.06, answer: 0.12, fine: 0.03, timing: 0.13, error: 0.7, slip: 0.25, ahead: 0, bold: 0.6, dozes: 0.25, waits: [0.85, 1.8], rests: [2.1, 3.2], finishes: 0.4, jumps: 0.13, misses: 1.2, wary: 2.2, hopes: 0.15, guards: 0.55, gentle: { spares: 1.5, crowd: 6.5, throws: 0.25, arms: [10, 20], shoves: 0.2, until: [30, 55] } },
+  middle: { delay: 0.35, strike: 0.15, answer: 0.35, fine: 0.14, timing: 0.08, error: 0.3, slip: 0.12, ahead: 0.5, bold: 0.75, dozes: 0.1, waits: [0.5, 1.2], rests: [1.1, 2], finishes: 0.4, jumps: 0.17, misses: 1, wary: 2.8, hopes: 0.08, guards: 0.7, gentle: { spares: 0.7, crowd: 4, throws: 0.65, arms: [0, 0], shoves: 1, until: [18, 35] } },
   hard: { delay: 0.18, strike: 0.4, answer: 0.6, fine: 0.58, timing: 0.02, error: 0.05, slip: 0.02, ahead: 1, bold: 0.9, dozes: 0, waits: [0.2, 0.5], rests: [0.3, 0.7], finishes: 0.5, jumps: 0.22, misses: 0.8, wary: 3.4, hopes: 0, guards: 1, gentle: null },
 };
 /** Only bots are left: at the closest one, at once, and hardly a thought for what comes. The rests differ, or two of them would strike at the same moment for ever. */
@@ -79,9 +81,14 @@ const RUNS = { from: 4.6, until: 3.6 };
 /** Seconds from one roll to the next at least, whatever comes */
 const ROLL_REST = 2.5;
 
-export const createBrain = (grade: Grade, seed: number): Brain => ({
-  grade, rng: createRng(seed), foe: -1, until: 0, side: 1, bold: false, throws: false, dozes: false, open: 0, error: 0, slip: 0, back: 0, ready: 0, rolled: -999, noticed: [], pounce: null, answer: null, via: null, viaTo: null, viaUntil: 0, there: false, wants: '', hidden: 0, bend: 0, bendUntil: 0, turned: 0, runs: false,
-});
+/** For one round: the steps in it are those of the round */
+export function createBrain(grade: Grade, seed: number): Brain {
+  const rng = createRng(seed), arms = SKILLS[grade].gentle?.arms;
+  return { ...BLANK, grade, rng, noticed: [], arms: arms?.[1] ? between(rng, ...arms) : 0 };
+}
+const BLANK: Omit<Brain, 'grade' | 'rng' | 'noticed' | 'arms'> = {
+  foe: -1, until: 0, side: 1, bold: false, throws: false, dozes: false, open: 0, error: 0, slip: 0, back: 0, ready: 0, rolled: -999, pounce: null, answer: null, via: null, viaTo: null, viaUntil: 0, there: false, wants: '', hidden: 0, bend: 0, bendUntil: 0, turned: 0, runs: false,
+};
 
 type Way = [number, number];
 const length = ([x, y]: Way): number => hypot(x, y);
@@ -94,6 +101,10 @@ const shielded = (f: Fighter): boolean => !!f.holds[0] && !!WEAPONS[f.holds[0]].
 const inUse = (f: Fighter): WeaponKind | null => f.holds[strikesWith(f)];
 /** Whether a raised shield is no help against it */
 const beatsShield = (kind: WeaponKind | null): boolean => !!kind && (WEAPONS[kind].breaksBlock || WEAPONS[kind].tearsShield);
+/** What is left of waits and rests for whoever can only push */
+const shoving = (f: Fighter, { gentle }: Skill): number => (gentle && !armed(f) ? gentle.shoves : 1);
+/** Does not care for a blade yet, and is not afraid of one either */
+const brawls = (world: World, f: Fighter, brain: Brain, { gentle }: Skill): boolean => !!gentle && !armed(f) && world.time < brain.arms;
 /** How far somebody can strike now, to the middle of the other one */
 const range = (f: Fighter): number => strikeOf(inUse(f)).reach + RADIUS;
 /** Cannot do anything for a moment */
@@ -117,7 +128,7 @@ export function botInput(world: World, who: number, brain: Brain, reckless = fal
   if (f.state === 'roll' && f.time < 0.1) brain.rolled = world.step;
   if (f.state === 'strike') {
     brain.back = world.step + Math.round((brain.bold ? STEP_BACK.bold : STEP_BACK.other) * STEPS_PER_SECOND);
-    brain.ready = world.step + Math.round(between(brain.rng, ...skill.rests) * calm(world, skill) * STEPS_PER_SECOND);
+    brain.ready = world.step + Math.round(between(brain.rng, ...skill.rests) * calm(world, skill) * shoving(f, skill) * STEPS_PER_SECOND);
   }
   if (thingComes(world, f, brain, skill, input) || strikeComes(world, f, brain, skill, input) || shadowAbove(world, f, brain, skill, input)) return input;
   const [x, y] = world.edge && !isOpen(world, f, 0.8) ? inwards(world, f, brain, input) : goal(world, f, foe, brain, skill, input);
@@ -331,7 +342,7 @@ function goal(world: World, f: Fighter, foe: Fighter, brain: Brain, skill: Skill
   brain.there = brain.dozes && far < (brain.there ? DOZES.leaves : DOZES.comes);
   if (brain.dozes && !brain.there) return onTheWay(world, f, brain, foe);
   if (brain.dozes) { const [x, y] = side(way[0], way[1], brain.side, 0.5); return [x + fled[0], y + fled[1]]; }
-  const lying = wanted(world, f, brain, far, skill.fine > 0.1 && shielded(foe));
+  const lying = wanted(world, f, brain, far, skill.fine > 0.1 && shielded(foe), brawls(world, f, brain, skill));
   brain.runs = !!lying && !world.fighters.some((o) => o !== f && o.state !== 'dead' && between2(world, f, o) < (brain.runs ? RUNS.until : RUNS.from));
   if (lying) {
     const to = onTheWay(world, f, brain, lying.at);
@@ -407,7 +418,7 @@ function worth(f: Fighter, kind: WeaponKind, against: boolean): number {
 const boxWorth = (f: Fighter): number => (armed(f) ? (f.holds[0] ? 0 : 3) : 10);
 interface Wanted { at: Point; thing: Thing | null }
 /** What lies there or comes out of a box soon, if it is of use and nobody with a blade is much nearer to it */
-function wanted(world: World, f: Fighter, brain: Brain, foeFar: number, against = false): Wanted | null {
+function wanted(world: World, f: Fighter, brain: Brain, foeFar: number, against = false, brawling = false): Wanted | null {
   if (f.state === 'raise') return null;
   let best: Wanted | null = null, most = 0, wants = '';
   const consider = (p: Point, value: number, later: number, thing: Thing | null): void => {
@@ -417,8 +428,8 @@ function wanted(world: World, f: Fighter, brain: Brain, foeFar: number, against 
     const score = value + 4 - far * (armed(f) ? 1.6 : 0.85) - later * 2.2 - (taken ? 6 : 0) + (kept ? KEPT : 0);
     if (score > most) { most = score; best = { at: p, thing }; wants = place; }
   };
-  for (const t of world.things) if (t.mode !== 'air' || t.falls) consider(t, worth(f, t.kind, against), 0, t);
-  for (const b of world.boxes) if (b.opensIn < 1.5) consider(b, boxWorth(f), b.opensIn, null);
+  for (const t of world.things) if (t.mode !== 'air' || t.falls) consider(t, brawling && isBlade(t.kind) ? 0 : worth(f, t.kind, against), 0, t);
+  for (const b of world.boxes) if (b.opensIn < 1.5) consider(b, brawling && f.holds[0] ? 0 : boxWorth(f), b.opensIn, null);
   brain.wants = wants;
   return best;
 }
@@ -442,14 +453,14 @@ function attack(world: World, f: Fighter, foe: Fighter, way: Way, brain: Brain, 
   const throwWay = tryThrow(f, foe, way, weak, covered, brain, skill, input);
   if (throwWay) return throwWay;
   const useful = covered && !breaks ? skill.hopes : 1, hits = strike.effect === 'kill' || !lies(foe);
-  const bare = armed(foe) && !blade, resting = world.step < brain.back && !weak;
+  const bare = armed(foe) && !blade && !brawls(world, f, brain, skill), resting = world.step < brain.back && !weak;
   const bold = !resting && (weak || (covered && breaks) || (brain.bold && !bare));
   // How far away the other one will be when the blade is there, as far as they can tell. Only nearer and further counts: two who circle stay as far apart as they are.
   const leaves = (o: Fighter): number => (o.vx * way[0] + o.vy * way[1]) / (far || 1), then = far + (leaves(foe) - leaves(f) * SLOWED.strike) * strike.windup * skill.ahead;
   // Whoever runs into their blade is an opening as well, for those who see it
   const runsIn = random(rng) < skill.ahead && armed(foe) && leaves(foe) < -2.5;
   const near = hits && aims && then < reach - 0.1 + brain.error && (bold || far < reach - 0.3);
-  if (near && dares(world, brain, skill, weak, runsIn) && random(rng) < skill.strike * useful * (weak ? 3 : 1)) press(f, input, 'strike');
+  if (near && dares(world, f, brain, skill, weak, runsIn) && random(rng) < skill.strike * useful * (weak ? 3 : 1)) press(f, input, 'strike');
 
   // Whoever goes for them stands at the edge of their own reach. Whoever waits stays just out of reach of the other one, with the shield up.
   const keeps = bold ? reach - 0.35 : Math.max(theirs, armed(foe) ? reach : 0) + (bare && !shield ? 0.9 : 0.35);
@@ -485,9 +496,9 @@ function waits([x, y]: Way, keeps: number, brain: Brain): Way {
   return [x * k - y * around, y * k + x * around];
 }
 /** From the first chance until they strike there is a moment, for all to see. After a while without a chance it begins anew. An opening is quicker. */
-function dares(world: World, brain: Brain, skill: Skill, weak: boolean, runsIn: boolean): boolean {
+function dares(world: World, f: Fighter, brain: Brain, skill: Skill, weak: boolean, runsIn: boolean): boolean {
   if ((weak && !skill.gentle) || runsIn) return true;
-  if (world.step > brain.ready + STEPS_PER_SECOND) brain.ready = world.step + Math.round(between(brain.rng, ...skill.waits) * calm(world, skill) * (weak ? 0.5 : 1) * STEPS_PER_SECOND);
+  if (world.step > brain.ready + STEPS_PER_SECOND) brain.ready = world.step + Math.round(between(brain.rng, ...skill.waits) * calm(world, skill) * shoving(f, skill) * (weak ? 0.5 : 1) * STEPS_PER_SECOND);
   return world.step >= brain.ready;
 }
 

@@ -103,7 +103,7 @@ const HURT = new Set(['stagger', 'down', 'dead']), LAY = new Set(['down', 'misse
 /** Time goes twice as quick, or no longer: the trunk gets used to it within about so many seconds */
 const EASES = 0.05;
 /** Whoever was held back until a blow lands has turned on meanwhile. They are there within about so many seconds, and not at once. */
-const OWES = 0.05, TURNS_ITSELF = new Set(['free', 'strike', 'throw', 'raise', 'stagger']);
+const OWES = 0.07, TURNS_ITSELF = new Set(['free', 'strike', 'throw', 'raise', 'stagger']);
 /** Whoever only walks begins and ends a turn softly: what is more than such a part of the quickest there is comes after */
 const SOFT_TURN = 0.6;
 /** Seconds: the same state once more begins at 0. When the last kill makes time slow it goes back by less than a step, and that is nothing new. */

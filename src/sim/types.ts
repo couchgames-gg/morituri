@@ -162,6 +162,7 @@ export interface Brain {
   grade: Grade; rng: Rng;
   foe: number;                                      // whom they are after, -1 nobody
   until: number;                                    // the step in which they think again
+  arms: number;                                     // seconds of the fight until they care for a blade
   side: 1 | -1;                                     // which way they walk around somebody
   bold: boolean;                                    // they go for them, else they keep away and wait
   throws: boolean;                                  // they look for a moment to throw

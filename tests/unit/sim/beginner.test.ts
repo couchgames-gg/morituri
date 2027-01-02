@@ -22,10 +22,10 @@ function evening(grade: Grade): { wins: number; seconds: number; hunted: number 
   return { wins: wins / ROUNDS, seconds: lasted.sort((a, b) => a - b)[ROUNDS / 2]!, hunted: hunted / steps };
 }
 
-test('a beginner wins about one in three rounds against three easy bots, and does not wait for long', { timeout: 120_000 }, () => {
+test('a beginner wins nearly every other round against three easy bots, and does not wait for long', { timeout: 120_000 }, () => {
   const { wins, seconds, hunted } = evening('easy');
-  expect(wins).toBeGreaterThan(0.27);
-  expect(wins).toBeLessThan(0.45);
+  expect(wins).toBeGreaterThan(0.38);
+  expect(wins).toBeLessThan(0.58);
   expect(seconds).toBeLessThan(33);
   expect(hunted).toBeLessThan(0.05);                // never all of them after the same one
 });

@@ -39,6 +39,7 @@ export interface Stage {
   inRound: Person[];
   away: string[];
   grade: Grade;
+  /** Of this round: what bots remember counts in its steps, and every round begins at step 0 */
   brains: Record<string, Brain>;
   inputs: Record<string, number>;
   /** The part of a step that is left over */
@@ -165,11 +166,13 @@ export function follow(stage: Stage, act: Act): void {
       if (act.on) stage.away.push(act.person);
   }
 }
+/** So far apart are the seeds of the bots of two rounds: more than can fight in one */
+const ROUND_APART = 64;
 function inputOf(stage: Stage, world: World, who: number, person: string, reckless: boolean): Input {
   if (!stage.inRound.find((p) => p.id === person)?.bot && !stage.away.includes(person)) return unpack(stage.inputs[person] ?? NOTHING);
-  return botInput(world, who, stage.brains[person] ??= createBrain(stage.grade, stage.match!.options.seed + who), reckless);
+  return botInput(world, who, stage.brains[person] ??= createBrain(stage.grade, stage.match!.options.seed + stage.match!.round * ROUND_APART + who), reckless);
 }
 function nextRound(stage: Stage): void {
   const world = startRound(stage.match!);
-  Object.assign(stage, { world, arena: world.arena.id, inRound: stage.people.slice(), rest: 0, over: 0, counted: false, round: stage.round + 1 });
+  Object.assign(stage, { world, arena: world.arena.id, inRound: stage.people.slice(), brains: {}, rest: 0, over: 0, counted: false, round: stage.round + 1 });
 }
